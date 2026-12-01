@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>校园寻路 · 双层步行地图</title>
+  <style>
+    * { box-sizing: border-box }
+    :root { color-scheme: light; font: 15px/1.55 "Inter","Microsoft YaHei",sans-serif; color: #172d37; background: #f4f6f5 }
+    body { margin: 0 }
+    header, main { max-width: 1560px; margin: auto; padding: 0 clamp(14px,3vw,52px) }
+    header { display: flex; align-items: center; gap: 14px; min-height: 86px }
+    .logo { background: #174b4c; border-radius: 13px; color: white; min-width: 76px; height: 44px; padding: 0 10px; display: grid; place-items: center; font: 700 13px/1 Arial,sans-serif; letter-spacing: .04em; white-space: nowrap }
+    h1 { font-size: clamp(22px,3vw,29px); margin: 0; letter-spacing: .04em }
+    h2 { font-size: 17px; margin: 0 0 12px }
+    button { cursor: pointer; font: inherit; color: inherit; border: 1px solid #c5d1d0; border-radius: 8px; padding: 6px 12px; background: white }
+    button:hover { background: #ecf4f2 }
+    button:focus-visible { outline: 3px solid #2c80ac; outline-offset: 2px }
+    button[aria-pressed=true] { color: white; background: #174b4c; border-color: #174b4c }
+    button:disabled { opacity: .45; cursor: default }
+    main { display: grid; grid-template-columns: 280px minmax(0,1fr); gap: 18px; align-items: start; padding-bottom: 24px }
+    aside, .map { background: white; border: 1px solid #d1dcd9; border-radius: 14px; overflow: hidden }
+    aside { padding: 19px }
+    .point { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; text-align: left; width: 100%; margin: 8px 0; padding: 9px 12px }
+    .point[aria-pressed=true] { color: #172d37; background: #eff8f6; border-color: #23796d }
+    .pin { font-weight: bold; border-radius: 100%; color: white; background: #00755d; width: 27px; height: 27px; display: grid; place-items: center }
+    .goal { background: #af3450 }
+    small, .muted { color: #50666d; font-size: 13px }
+    small { display: block }
+    p { margin: 8px 0 }
+    hr { border: 0; border-top: 1px solid #dde5e2; margin: 18px 0 }
+    #cost { font: 600 36px/1.2 Inter,"Microsoft YaHei",sans-serif; color: #174b4c }
+    #costUnit { margin: 0 0 8px }
+    .route-options { display: grid; gap: 8px }
+    .route-option { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-color: #c5d1d0 }
+    .route-option[aria-pressed=true] { color: #172d37; background: #eff8f6; border-color: #23796d; box-shadow: inset 3px 0 #23796d }
+    .route-option strong { font-size: 17px; font-weight: 650 }
+    .route-option small { font-size: 12px }
+    #itinerary { margin: 10px 0; padding-left: 21px; font-size: 14px }
+    .actions, .buttons { display: flex; gap: 8px; flex-wrap: wrap }
+    .actions button { flex: 1; white-space: nowrap; font-size: 14px }
+    details { margin-top: 16px; font-size: 13px; color: #50666d }
+    summary { cursor: pointer }
+    .bar { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #dce4df }
+    .bar button { font-size: 14px; min-height: 35px }
+    .map-title { font-weight: 650; color: #174b4c }
+    .transfer-summary { margin: 10px 12px 0; padding: 8px 12px; border: 1px solid #cfe0dc; border-radius: 8px; color: #24545a; background: #f3faf8; font-size: 13px }
+    .frame { position: relative; height: clamp(430px,67vh,820px); background: white }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
+    .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px; font-size: 13px; border-top: 1px solid #dce4df }
+    .legend span { display: inline-flex; gap: 6px; align-items: center }
+    .legend [hidden] { display: none }
+    .swatch { width: 18px; height: 5px; border-radius: 4px }
+    .status { min-height: 2.1em; margin: 0; padding: 4px 16px 10px; font-size: 13px; color: #455c62 }
+    .attribution { margin: 0; padding: 0 16px 10px; text-align: right; font-size: 11px; color: #50666d }
+    @media (max-width: 760px) {
+      header { min-height: 64px }
+      main { display: flex; flex-direction: column; gap: 12px }
+      aside, .map { width: 100% }
+      .map { order: -1 }
+      .frame { height: 58vh; min-height: 300px }
+      .bar, aside { padding: 10px }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="logo" aria-hidden="true">BNBUgo</div><h1>校园步行路线</h1></header>
+  <main>
+    <aside>
+      <h2>起点与终点</h2>
+      <button class="point" id="startPick" aria-pressed="false"><span class="pin">起</span><span>设置起点<small id="startText"></small></span></button>
+      <button class="point" id="goalPick" aria-pressed="false"><span class="pin goal">终</span><span>设置终点<small id="goalText"></small></span></button>
+      <hr>
+      <h2>路线方案</h2>
+      <div class="route-options">
+        <button class="route-option" id="distanceOption" aria-pressed="false" disabled>
+          <span>最短距离</span><strong id="distanceMetric"></strong><small id="distanceMeta"></small>
+        </button>
+        <button class="route-option" id="effortOption" aria-pressed="true" disabled>
+          <span>最低总代价</span><strong id="effortMetric"></strong><small id="effortMeta"></small>
+        </button>
+      </div>
+      <hr>
+      <h2 id="resultTitle">路线结果</h2>
+      <div id="cost"></div>
+      <small id="costUnit"></small>
+      <p class="muted" id="breakdown"></p>
+      <ol id="itinerary"></ol>
+      <div class="actions"><button id="example">示例路线</button><button id="save" disabled>保存路线图</button></div>
+      <details><summary>地图与代价说明</summary>
+        <p>最短距离路线只比较路段长度。最低总代价路线把每段长度乘以基础代价后相加。宽路基础代价为 1，小道为 1.5，楼梯为 3，坡道上行为 3、下行为 0.5。跨层连接同样按其描绘长度乘方向基础代价。起点不计代价。</p>
+        <p>路线计算使用各楼层独立的白底栅格。示意图同时显示一层和二层，只叠加当前导航路线、起终点和路线经过的跨层点，底图保留地名与建筑标识。地图按左下角 50 m 比例尺校准，约 1 个源图像素对应 0.37 m。图中的 100 ft 为英制刻度，100 ft 等于 30.48 m。</p>
+        <p>坐标为各楼层的（列，行），从左上角的（0，0）起算。15、19 号已接入二层道路。至善路西侧经 18 号上到二层中段，东侧经 18E 回到一层。部分道路在当前栅格中断开，上下层落点及实际通行条件仍待现场核实。</p>
+      </details>
+    </aside>
+    <section class="map" aria-label="交互校园地图">
+      <div class="bar">
+        <div class="map-title">校园地图</div>
+        <div class="buttons">
+          <button id="out" aria-label="缩小">−</button><button id="in" aria-label="放大">＋</button><button id="full">全图</button><button id="focus">定位路线</button>
+        </div>
+      </div>
+      <p class="transfer-summary" id="transferSummary" role="status" hidden></p>
+      <div class="frame"><canvas id="map" aria-label="一层和二层合并校园地图及导航路线">请使用支持画布的浏览器打开。</canvas></div>
+      <div class="legend"><span><i class="swatch" style="background:#b42b53"></i>一层路线（实线）</span><span><i class="swatch" style="border-top:4px dashed #245ea8"></i>二层路线（虚线）</span><span><i class="swatch" style="background:#00755d"></i>起点</span><span><i class="swatch" style="background:#af3450"></i>终点</span><span id="transferLegend" hidden><i class="swatch" style="background:#bf600e"></i>跨层连接点</span></div>
+      <p class="status" id="status" role="status">请选择起点。</p>
+      <p class="attribution">地图数据 © OpenStreetMap contributors</p>
+    </section>
+  </main>
+  <script src="campus_data.js"></script>
+  <script src="astar.js"></script>
+  <script src="road_layer.js"></script>
+  <script src="planner.js"></script>
+</body>
+</html>
