@@ -45,7 +45,7 @@ function decodeFloor(raw) {
     pixels.fill(packed.charCodeAt(i), offset, offset + count);
     offset += count;
   }
-  if (offset !== pixels.length) throw Error("地图尺寸与数据不一致");
+  if (offset !== pixels.length) throw Error("地图尺寸与数据不一致 / Map dimensions do not match the data");
   return {...raw, pixels, nodes: new Int32Array(pixels.length)};
 }
 
@@ -76,7 +76,7 @@ class CampusGraph {
         this.level[next++] = f.floor;
       }
     }
-    if (next !== this.count) throw Error("道路格数不一致");
+    if (next !== this.count) throw Error("道路格数不一致 / Road cell counts do not match");
     for (const f of this.floors.values()) {
       for (const route of f.ramps || []) {
         const index = this.ramps.push({
@@ -104,19 +104,19 @@ class CampusGraph {
       const record = this.links[link];
       const direction = this.level[to] > this.level[from] ? "up" : "down";
       const rate = record.transfer_costs?.[direction] ?? this.costs[direction] ?? record.cost;
-      if (!(rate > 0) || !Number.isFinite(rate)) throw Error("无效的跨层基础代价 " + record.id);
+      if (!(rate > 0) || !Number.isFinite(rate)) throw Error("无效的跨层基础代价 / Invalid floor-transfer base cost " + record.id);
       const endpoints = record.endpoints.map(p => p.source_xy);
       const length = record.length_source_pixels ?? Math.hypot(
         endpoints[1][0] - endpoints[0][0], endpoints[1][1] - endpoints[0][1]
       );
-      if (!(length > 0) || !Number.isFinite(length)) throw Error("无效的跨层长度 " + record.id);
+      if (!(length > 0) || !Number.isFinite(length)) throw Error("无效的跨层长度 / Invalid floor-transfer length " + record.id);
       this.minEffortRate = Math.min(this.minEffortRate, rate);
       this.portals.get(from).push({to, link, length, rate});
     };
     this.links.forEach((link, i) => {
       if (!link.active) return;
       const [a,b] = link.endpoints.map(p => this.nodeAt(p.floor, ...p.grid_col_row));
-      if (!a || !b || this.level[a] === this.level[b]) throw Error("无效的跨层通道 " + link.id);
+      if (!a || !b || this.level[a] === this.level[b]) throw Error("无效的跨层通道 / Invalid floor-transfer link " + link.id);
       add(a,b,i);
       if (link.bidirectional) add(b,a,i);
     });
@@ -293,9 +293,9 @@ class CampusGraph {
       useHeuristic = true;
     }
     if (objective !== "distance" && objective !== "effort") {
-      throw Error("路线目标必须是 distance 或 effort");
+      throw Error("路线目标必须是 distance 或 effort / Objective must be distance or effort");
     }
-    if (!this.level[start] || !this.level[goal]) throw Error("起终点必须位于道路上");
+    if (!this.level[start] || !this.level[goal]) throw Error("起终点必须位于道路上 / Start and destination must be on walkable roads");
     const h = useHeuristic ? this.lowerBound(goal,objective) : () => 0;
     const costs = new Float64Array(this.count).fill(Infinity);
     const parent = new Int32Array(this.count), via = new Int32Array(this.count);
