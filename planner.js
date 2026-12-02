@@ -163,20 +163,19 @@ const translations = {
 const t = key => translations[language][key];
 function applyStaticLanguage() {
   const labels = {
-    pageTitle: "pageTitle", appTitle: "appTitle", startGoalTitle: "startGoalTitle",
-    startLabel: "startLabel", destinationLabel: "destinationLabel", startMarker: "startPin",
+    appTitle: "appTitle", startGoalTitle: "startGoalTitle",
+    startLabel: "startLabel", destinationLabel: "goalLabel", startMarker: "startPin",
     destinationMarker: "goalPin", routeOptionsTitle: "routeOptionsTitle", distanceLabel: "distanceLabel",
     effortLabel: "effortLabel", resultTitle: "resultTitle", exampleLabel: "example",
     saveLabel: "save", mapNotesTitle: "mapNotesTitle", distanceNotes: "distanceNotes",
-    mapNotes: "mapNotes", coordinateNotes: "coordinateNotes", mapSection: "mapSection",
-    mapTitle: "mapTitle", zoomOut: "out", zoomIn: "in", fitMap: "full", focusRoute: "focus",
-    canvasLabel: "map", canvasFallback: "mapFallback", legendFloor1: "legendFloor1",
+    mapNotes: "mapNotes", coordinateNotes: "coordinateNotes",
+    mapTitle: "mapTitle", fitMap: "full", focusRoute: "focus",
+    canvasFallback: "mapFallback", legendFloor1: "legendFloor1",
     legendFloor2: "legendFloor2", legendStart: "legendStart", legendDestination: "legendDestination",
-    legendTransfer: "legendTransferLabel", attribution: "attribution"
+    legendTransfer: "legendTransfer", attribution: "attribution"
   };
   for (const [key, id] of Object.entries(labels)) $(id).textContent = t(key);
   document.title = t("pageTitle");
-  $("pageTitle").textContent = t("pageTitle");
   $("mapSection").setAttribute("aria-label", t("mapSection"));
   canvas.setAttribute("aria-label", t("canvasLabel"));
   $("out").setAttribute("aria-label", t("zoomOut"));
@@ -258,6 +257,10 @@ function updateEndpoints() {
     distanceRoute = resolved.route;
     effortRoute = graph.search(start,goal,true,"effort");
   }
+  renderEndpoints();
+}
+
+function renderEndpoints() {
   const describe = (node, candidates) => {
     if (!node) return t("notSelected");
     if (candidates.length === 1) return namePoint(node);
@@ -526,7 +529,7 @@ function setLanguage(nextLanguage) {
   if (nextLanguage === language) return;
   language = nextLanguage;
   applyStaticLanguage();
-  updateEndpoints();
+  renderEndpoints();
   setStatus(statusKey);
   paint();
 }
